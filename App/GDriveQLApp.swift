@@ -10,6 +10,15 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 @main
+enum Main {
+    static func main() {
+        if CommandLine.arguments.contains("--serve") {
+            Agent.run()
+        }
+        GDriveQLApp.main()
+    }
+}
+
 struct GDriveQLApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 

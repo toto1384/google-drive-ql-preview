@@ -22,7 +22,9 @@ Needs only the Xcode Command Line Tools (`xcode-select --install`).
 ./build.sh install
 ```
 
-This builds `GDrive Preview.app`, copies it to `/Applications`, registers the Quick Look extension, and opens the app.
+This builds `GDrive Preview.app`, copies it to `/Applications`, registers the Quick Look extension and a launchd agent, and opens the app.
+
+macOS gives Quick Look extensions no network access. So the extension only shows saved PDFs and drops a request file. launchd starts the agent (`GDriveQL --serve`) when a request appears; the agent exports the PDF and quits after 60 seconds without requests. Nothing stays running.
 
 If previews do not show, open **System Settings → General → Login Items & Extensions → Quick Look** and turn on **GDrive Preview**.
 
@@ -45,12 +47,16 @@ The app does not need to stay open. The extension refreshes the token itself.
 - `~/Library/Application Support/GDriveQL/client.json`: your OAuth client
 - `~/Library/Application Support/GDriveQL/token.json`: refresh token (mode 600)
 - `~/Library/Application Support/GDriveQL/cache/`: exported PDFs
+- `~/Library/Application Support/GDriveQL/agent.log`: agent errors
+- `~/Library/LaunchAgents/com.toto1384.gdrive-ql.agent.plist`: starts the agent
 
 **Sign out** in the app deletes the token and the cache.
 
 ## Layout
 
 - `Shared/GDrive.swift`: token storage, token refresh, Drive API calls
-- `Extension/PreviewProvider.swift`: Quick Look extension (data-based preview)
+- `Shared/Cache.swift`: PDF cache and requests between extension and agent
+- `Extension/PreviewViewController.swift`: Quick Look extension (shows cached PDFs)
+- `App/Agent.swift`: agent that exports PDFs
 - `App/GDriveQLApp.swift`: host app with sign-in (browser + loopback redirect, PKCE)
 - `build.sh`: builds and signs (ad hoc) a universal app with `swiftc`

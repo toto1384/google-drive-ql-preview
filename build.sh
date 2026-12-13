@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds "GDrive Preview.app" with only the Xcode Command Line Tools.
 #   ./build.sh           build into build/
-#   ./build.sh install   build, copy to /Applications, register the extension
+#   ./build.sh install   build, copy to /Applications, register the extension and agent
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -37,6 +37,31 @@ if [[ "${1:-}" == "install" ]]; then
   cp -R "$APP" "$DEST"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST"
   pluginkit -a "$DEST/Contents/PlugIns/GDriveQLPreview.appex"
+
+  # Quick Look extensions can't use the network. launchd starts the agent
+  # whenever the extension drops a request file; it quits when idle.
+  SUPPORT="$HOME/Library/Application Support/GDriveQL"
+  AGENT=com.toto1384.gdrive-ql.agent
+  PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
+  mkdir -p "$SUPPORT/requests" "$HOME/Library/LaunchAgents"
+  cat > "$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>$AGENT</string>
+	<key>ProgramArguments</key>
+	<array><string>$DEST/Contents/MacOS/GDriveQL</string><string>--serve</string></array>
+	<key>WatchPaths</key>
+	<array><string>$SUPPORT/requests</string></array>
+	<key>ThrottleInterval</key><integer>1</integer>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>StandardErrorPath</key><string>$SUPPORT/agent.log</string>
+</dict>
+</plist>
+PLIST
+  launchctl bootout "gui/$(id -u)/$AGENT" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$PLIST"
   qlmanage -r >/dev/null 2>&1; qlmanage -r cache >/dev/null 2>&1
   open "$DEST"
   echo "Installed $DEST"

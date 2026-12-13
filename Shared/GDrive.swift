@@ -66,6 +66,8 @@ enum GDrive {
     static let clientURL = supportDir.appendingPathComponent("client.json")
     static let tokenURL = supportDir.appendingPathComponent("token.json")
     static let cacheDir = supportDir.appendingPathComponent("cache", isDirectory: true)
+    /// The extension drops one file per preview here; launchd starts the agent to handle it.
+    static let requestsDir = supportDir.appendingPathComponent("requests", isDirectory: true)
 
     // MARK: Storage
 
@@ -116,6 +118,13 @@ enum GDrive {
         let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d
     }()
 
+    // MARK: Network
+
+    static func send(_ req: URLRequest) async throws -> (Data, Int) {
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
     // MARK: OAuth
 
     static func postForm(_ url: String, _ fields: [String: String]) async throws -> [String: Any] {
@@ -127,8 +136,7 @@ enum GDrive {
         req.httpBody = fields.map { "\(enc($0.key))=\(enc($0.value))" }
             .joined(separator: "&")
             .data(using: .utf8)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, code) = try await send(req)
         guard code == 200 else { throw GDriveError.http(code, String(decoding: data, as: UTF8.self)) }
         return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
@@ -169,8 +177,7 @@ enum GDrive {
             if let rk = resourceKey, !rk.key.isEmpty {
                 req.setValue("\(rk.id)/\(rk.key)", forHTTPHeaderField: "X-Goog-Drive-Resource-Keys")
             }
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let (data, code) = try await send(req)
             if code == 200 { return data }
             if code == 401 && attempt == 0 { continue }
             throw GDriveError.http(code, String(decoding: data, as: UTF8.self))
