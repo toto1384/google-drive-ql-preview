@@ -52,6 +52,22 @@ final class Model: ObservableObject {
         }
     }
 
+    func saveClient(id: String, secret: String) {
+        let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.hasSuffix(".apps.googleusercontent.com"), !secret.isEmpty else {
+            error = "The client ID ends in .apps.googleusercontent.com, and the secret can't be empty."
+            return
+        }
+        do {
+            try GDrive.saveClient(OAuthClient(client_id: id, client_secret: secret))
+            hasClient = true
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     func signIn() {
         guard let client = GDrive.loadClient() else { return }
         busy = true
@@ -203,6 +219,9 @@ final class LoopbackServer {
 
 struct ContentView: View {
     @StateObject private var model = Model()
+    @State private var editingClient = false
+    @State private var clientID = ""
+    @State private var clientSecret = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -210,8 +229,26 @@ struct ContentView: View {
 
             step(1, done: model.hasClient,
                  title: model.hasClient ? "OAuth client set" : "Add your OAuth client",
-                 detail: "Desktop app client JSON from Google Cloud Console. See README.") {
+                 detail: "Desktop app client from Google Cloud Console: JSON file, or paste the ID and secret.") {
                 Button(model.hasClient ? "Replace…" : "Choose JSON…") { model.chooseClientJSON() }
+            }
+
+            if !model.hasClient || editingClient {
+                VStack(alignment: .trailing, spacing: 8) {
+                    TextField("Client ID", text: $clientID)
+                    SecureField("Client secret", text: $clientSecret)
+                    Button("Save") {
+                        model.saveClient(id: clientID, secret: clientSecret)
+                        if model.hasClient { editingClient = false; clientSecret = "" }
+                    }
+                    .disabled(clientID.isEmpty || clientSecret.isEmpty)
+                }
+                .textFieldStyle(.roundedBorder)
+                .padding(.leading, 36)
+            } else {
+                Button("Paste ID and secret instead…") { editingClient = true }
+                    .buttonStyle(.link)
+                    .padding(.leading, 36)
             }
 
             step(2, done: model.email != nil,

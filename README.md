@@ -35,7 +35,7 @@ The app uses your own OAuth client, so no third party sees your files.
 3. Open **Google Auth Platform → Branding** (<https://console.cloud.google.com/auth/branding>) and fill in the app name and your email. Audience: **External**.
 4. Open **Audience** and click **Publish app** (status: *In production*). In *Testing* status, Google signs you out every 7 days.
 5. Open **Clients → Create client**. Application type: **Desktop app**. Click **Download JSON**.
-6. In the GDrive Preview app, click **Choose JSON…** and select the downloaded file.
+6. In the GDrive Preview app, click **Choose JSON…** and select the downloaded file. Or paste the client ID and secret. For an existing client, open it and use **Add secret** to get a new secret (Google shows old secrets only once).
 7. Click **Sign in…**. Your browser opens. Google shows "Google hasn't verified this app": click **Advanced → Go to (app name)**, then allow read-only Drive access.
 
 The app does not need to stay open. The extension refreshes the token itself.
