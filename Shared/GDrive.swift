@@ -16,7 +16,13 @@ enum GDriveError: LocalizedError {
         case .notConfigured: return "No Google OAuth client is set up. Open the GDrive Preview app."
         case .notSignedIn: return "Not signed in to Google. Open the GDrive Preview app and sign in."
         case .unsupported(let what): return "\(what) can't be previewed."
-        case .http(let code, let body): return "Google returned HTTP \(code): \(body)"
+        case .http(let code, let body):
+            // Google errors look like {"error": {"message": ...}} or {"error": "...", "error_description": ...}
+            let json = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any]
+            let message = ((json?["error"] as? [String: Any])?["message"] as? String)
+                ?? json?["error_description"] as? String
+                ?? body
+            return "Google returned HTTP \(code): \(message)"
         }
     }
 }

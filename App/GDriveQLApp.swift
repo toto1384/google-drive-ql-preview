@@ -264,6 +264,7 @@ struct ContentView: View {
 
             if let error = model.error {
                 Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Divider()
